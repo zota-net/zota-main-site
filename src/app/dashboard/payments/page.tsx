@@ -78,7 +78,7 @@ import {
   ChartTooltipContent,
 } from '@/components/ui/chart';
 import { Area, AreaChart, XAxis, YAxis, ResponsiveContainer, Bar, BarChart } from 'recharts';
-import { PageTransition, AnimatedCounter } from '@/components/common';
+import { PageTransition, AnimatedCounter, SystemUpdateBanner } from '@/components/common';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { walletsService, purchasesService, reportsService, withdrawalsService } from '@/lib/api/services/wallet';
@@ -472,6 +472,7 @@ export default function PaymentsPage() {
   return (
     <PageTransition>
       <div className="space-y-4 sm:space-y-6">
+        <SystemUpdateBanner />
         {/* Header */}
         <div className="flex flex-col gap-3 sm:gap-4">
           <div>

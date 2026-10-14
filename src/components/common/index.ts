@@ -1,5 +1,6 @@
 export { Logo } from './logo';
 export { LoadingSpinner, LoadingOverlay, NetworkLoader, PageSkeleton } from './loading';
+export { SystemUpdateBanner } from './system-update-banner';
 export {
   FadeIn,
   FadeInUp,

@@ -19,7 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
-import { PageTransition, StaggerContainer, StaggerItem } from '@/components/common';
+import { PageTransition, StaggerContainer, StaggerItem, SystemUpdateBanner } from '@/components/common';
 import { StatsCard, NodesCard } from '@/components/dashboard/cards';
 import { useNetworkStore } from '@/lib/store/network-store';
 import { useUserStore } from '@/lib/store/user-store';
@@ -192,6 +192,7 @@ export default function DashboardOverviewPage() {
   return (
     <PageTransition>
       <div className="space-y-6">
+        <SystemUpdateBanner />
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -10 }}
