@@ -14,6 +14,7 @@ import {
   Smartphone,
   Ticket,
   Trophy,
+  Building2,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -25,7 +26,15 @@ import { useNetworkStore } from '@/lib/store/network-store';
 import { useUserStore } from '@/lib/store/user-store';
 import { clientsService } from '@/lib/api/services/base-operations';
 import { walletsService, reportsService } from '@/lib/api/services/wallet';
-import type { ClientReport, SalesReport } from '@/lib/api/types';
+import { branchService } from '@/lib/api/services/branches';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import type { ClientReport, SalesReport, Branch } from '@/lib/api/types';
 import { format, parseISO } from 'date-fns';
 import {
   ChartConfig,
@@ -49,6 +58,8 @@ export default function DashboardOverviewPage() {
   const [report, setReport] = useState<ClientReport | null>(null);
   const [walletBalance, setWalletBalance] = useState<number>(0);
   const [salesReport, setSalesReport] = useState<SalesReport | null>(null);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [branchFilter, setBranchFilter] = useState<string>('all'); // 'all' | branchId | 'unassigned'
 
   useEffect(() => {
     const clientId = user?.client_id;
@@ -59,7 +70,8 @@ export default function DashboardOverviewPage() {
       try {
         // Load sales report (don't let getReport failure affect it)
         try {
-          const salesData = await reportsService.getSalesReport(clientId);
+          const branchId = branchFilter === 'all' ? undefined : branchFilter;
+          const salesData = await reportsService.getSalesReport(clientId, { branchId });
           if (!cancelled) {
             setSalesReport(salesData);
             console.debug('Sales report loaded:', salesData);
@@ -103,7 +115,13 @@ export default function DashboardOverviewPage() {
 
     loadDashboardData();
     return () => { cancelled = true; };
-  }, [user?.client_id, user?.id]);
+  }, [user?.client_id, user?.id, branchFilter]);
+
+  useEffect(() => {
+    const clientId = user?.client_id;
+    if (!clientId) return;
+    branchService.list(clientId, true).then(setBranches).catch(() => {});
+  }, [user?.client_id]);
 
   const recentVoucherSales = useMemo(() => {
     if (!salesReport?.sales) {
@@ -198,14 +216,31 @@ export default function DashboardOverviewPage() {
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3 }}
-          className="flex flex-col gap-1"
+          className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
         >
-          <h1 className="text-2xl font-bold tracking-tight">
-            {greeting()}, {user?.name?.split(' ')[0] || 'Operator'}
-          </h1>
-          <p className="text-muted-foreground">
-            Here's what's happening with your network today.
-          </p>
+          <div className="space-y-1">
+            <h1 className="text-2xl font-bold tracking-tight">
+              {greeting()}, {user?.name?.split(' ')[0] || 'Operator'}
+            </h1>
+            <p className="text-muted-foreground">
+              Here's what's happening with your network today.
+            </p>
+          </div>
+          {branches.length > 1 && (
+            <Select value={branchFilter} onValueChange={setBranchFilter}>
+              <SelectTrigger className="w-full sm:w-52">
+                <Building2 className="h-4 w-4 mr-2 text-muted-foreground" />
+                <SelectValue placeholder="All branches" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All branches</SelectItem>
+                {branches.filter((b) => b.status !== 'Inactive').map((b) => (
+                  <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>
+                ))}
+                <SelectItem value="unassigned">Unassigned</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
         </motion.div>
 
         {/* Stats Grid */}
