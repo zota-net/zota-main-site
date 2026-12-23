@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Plus, Edit, Trash2, Image as ImageIcon, Video, Calendar, Clock, Upload, X } from 'lucide-react';
+import { Plus, Edit, Trash2, Image as ImageIcon, Video, Calendar, Clock, Upload, X, Building2, Globe } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -10,10 +10,12 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useUserStore } from '@/lib/store/user-store';
 import { advertsService } from '@/lib/api/services/base-operations';
+import { branchService } from '@/lib/api/services/branches';
 import { toast } from 'sonner';
-import type { Advert, CreateAdvertRequest } from '@/lib/api/types';
+import type { Advert, CreateAdvertRequest, Branch } from '@/lib/api/types';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost';
 
@@ -27,6 +29,7 @@ function resolveMediaUrl(media: string) {
 export default function AdvertsPage() {
   const { user } = useUserStore();
   const [adverts, setAdverts] = useState<Advert[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingAdvert, setEditingAdvert] = useState<Advert | null>(null);
@@ -39,13 +42,25 @@ export default function AdvertsPage() {
     media: '',
     mediaType: '' as 'image' | 'video' | '',
     duration: 604800,
+    branch_id: 'general' as string, // 'general' or a branch id
   });
+
+  const branchNameById = useMemo(() => {
+    const map: Record<string, string> = {};
+    branches.forEach((b) => { map[String(b.id)] = b.name; });
+    return map;
+  }, [branches]);
 
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost';
   // Local preview URL for the selected file (before upload)
   const [previewUrl, setPreviewUrl] = useState('');
 
   useEffect(() => { loadAdverts(); }, []);
+
+  useEffect(() => {
+    if (!user?.client_id) return;
+    branchService.list(user.client_id, true).then(setBranches).catch(() => {});
+  }, [user?.client_id]);
 
   const loadAdverts = async () => {
     if (!user?.client_id) return;
@@ -97,6 +112,7 @@ export default function AdvertsPage() {
         media: formData.media || undefined,
         mediaType: formData.mediaType || undefined,
         client_id: user.client_id,
+        branch_id: formData.branch_id && formData.branch_id !== 'general' ? formData.branch_id : null,
         duration: formData.duration,
       };
 
@@ -124,6 +140,7 @@ export default function AdvertsPage() {
       media: advert.media || '',
       mediaType: advert.mediaType || '',
       duration: advert.duration,
+      branch_id: advert.branch_id != null && advert.branch_id !== '' ? String(advert.branch_id) : 'general',
     });
     setPreviewUrl(advert.media ? resolveMediaUrl(advert.media) : '');
     setDialogOpen(true);
@@ -133,7 +150,7 @@ export default function AdvertsPage() {
     setDialogOpen(false);
     setEditingAdvert(null);
     setPreviewUrl('');
-    setFormData({ description: '', media: '', mediaType: '', duration: 604800 });
+    setFormData({ description: '', media: '', mediaType: '', duration: 604800, branch_id: 'general' });
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -176,7 +193,7 @@ export default function AdvertsPage() {
 
         <Dialog open={dialogOpen} onOpenChange={(open) => { if (!open) closeDialog(); else setDialogOpen(true); }}>
           <DialogTrigger asChild>
-            <Button onClick={() => { setEditingAdvert(null); setFormData({ description: '', media: '', mediaType: '', duration: 604800 }); }}>
+            <Button onClick={() => { setEditingAdvert(null); setFormData({ description: '', media: '', mediaType: '', duration: 604800, branch_id: 'general' }); }}>
               <Plus className="w-4 h-4 mr-2" />
               Add Advert
             </Button>
@@ -197,6 +214,32 @@ export default function AdvertsPage() {
                   onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
                   required
                 />
+              </div>
+
+              {/* Branch targeting */}
+              <div>
+                <Label>Target Branch</Label>
+                <Select
+                  value={formData.branch_id}
+                  onValueChange={(v) => setFormData(prev => ({ ...prev, branch_id: v }))}
+                >
+                  <SelectTrigger className="mt-1">
+                    <SelectValue placeholder="General (all branches)" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="general">
+                      <span className="flex items-center gap-2"><Globe className="w-3.5 h-3.5" /> General (all branches)</span>
+                    </SelectItem>
+                    {branches.filter(b => b.status !== 'Inactive').map(b => (
+                      <SelectItem key={b.id} value={String(b.id)}>
+                        <span className="flex items-center gap-2"><Building2 className="w-3.5 h-3.5" /> {b.name}</span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Branch-specific adverts override general ones for that site&apos;s routers.
+                </p>
               </div>
 
               {/* Media upload */}
@@ -285,6 +328,11 @@ export default function AdvertsPage() {
                     <div className="flex items-center gap-2 mt-2">
                       <Badge variant={isExpired(advert) ? 'secondary' : 'default'}>
                         {isExpired(advert) ? 'Expired' : 'Active'}
+                      </Badge>
+                      <Badge variant="outline" className="gap-1">
+                        {advert.branch_id != null && advert.branch_id !== ''
+                          ? <><Building2 className="w-3 h-3" /> {branchNameById[String(advert.branch_id)] || `Branch ${advert.branch_id}`}</>
+                          : <><Globe className="w-3 h-3" /> General</>}
                       </Badge>
                       {advert.mediaType && (
                         <Badge variant="outline" className="gap-1">

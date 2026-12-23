@@ -22,6 +22,7 @@ import {
   Eye,
   MapPin,
   Locate,
+  Building2,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -76,9 +77,10 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { authService } from '@/lib/api/services/auth';
 import { accountsService } from '@/lib/api/services/wallet';
+import { branchService } from '@/lib/api/services/branches';
 import { useUserStore } from '@/lib/store/user-store';
 import { ApiError } from '@/lib/api/client';
-import type { AgentUser, AgentAccount } from '@/lib/api/types';
+import type { AgentUser, AgentAccount, Branch } from '@/lib/api/types';
 
 // Agent types
 interface Agent {
@@ -97,6 +99,7 @@ interface Agent {
   region?: string;
   monthlyTarget: number;
   monthlyAchieved: number;
+  branchId?: string | null;
 }
 
 // Auth-service is the source of truth for "who is an agent" (every Agent-role
@@ -115,6 +118,7 @@ const mapApiAgent = (u: AgentUser, account?: AgentAccount): Agent => ({
   createdAt: new Date(u.createdAt),
   monthlyTarget: 1500,
   monthlyAchieved: 0,
+  branchId: u.branch_id != null ? String(u.branch_id) : null,
 });
 
 const tierConfig = {
@@ -160,6 +164,11 @@ export default function AgentsPage() {
   useEffect(() => {
     fetchAgents();
   }, [fetchAgents]);
+
+  useEffect(() => {
+    if (!user?.client_id) return;
+    branchService.list(user.client_id, true).then(setBranches).catch(() => {});
+  }, [user?.client_id]);
   const [searchQuery, setSearchQuery] = useState('');
   const [tierFilter, setTierFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -183,7 +192,15 @@ export default function AgentsPage() {
     status: 'active' as Agent['status'],
     commissionRate: 8,
     monthlyTarget: 1500,
+    branch_id: 'general' as string,
   });
+
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const branchNameById = useMemo(() => {
+    const map: Record<string, string> = {};
+    branches.forEach((b) => { map[String(b.id)] = b.name; });
+    return map;
+  }, [branches]);
 
   // Filter agents
   const filteredAgents = useMemo(() => {
@@ -230,6 +247,7 @@ export default function AgentsPage() {
         password: 'TempPassword123!', // Agent will reset on first login
         client_id: user.client_id,
         phone: formData.phone || undefined,
+        branch_id: formData.branch_id && formData.branch_id !== 'general' ? formData.branch_id : null,
       });
       setCreateDialogOpen(false);
       resetForm();
@@ -240,8 +258,20 @@ export default function AgentsPage() {
     }
   };
 
-  const handleEditAgent = () => {
+  const handleEditAgent = async () => {
     if (!selectedAgent) return;
+    const nextBranchId = formData.branch_id && formData.branch_id !== 'general' ? formData.branch_id : null;
+
+    // Persist branch binding (the only field with a backing endpoint); other
+    // fields stay a local UI update since there's no agent profile update endpoint.
+    if (user?.client_id && String(selectedAgent.branchId ?? null) !== String(nextBranchId)) {
+      try {
+        await authService.updateAgentBranch(selectedAgent.id, nextBranchId, user.client_id);
+      } catch (err) {
+        toast.error(err instanceof ApiError ? err.message : 'Failed to update agent branch');
+        return;
+      }
+    }
 
     // Local UI update since there's no dedicated agent profile update endpoint
     setAgents(agents.map((a) =>
@@ -256,6 +286,7 @@ export default function AgentsPage() {
             commissionRate: formData.commissionRate,
             region: formData.region,
             monthlyTarget: formData.monthlyTarget,
+            branchId: nextBranchId,
           }
         : a
     ));
@@ -305,6 +336,7 @@ export default function AgentsPage() {
       status: agent.status,
       commissionRate: agent.commissionRate,
       monthlyTarget: agent.monthlyTarget,
+      branch_id: agent.branchId ?? 'general',
     });
     setEditDialogOpen(true);
   };
@@ -363,6 +395,7 @@ export default function AgentsPage() {
       status: 'active',
       commissionRate: 8,
       monthlyTarget: 1500,
+      branch_id: 'general',
     });
   };
 
@@ -507,6 +540,28 @@ export default function AgentsPage() {
                       onChange={(e) => setFormData({ ...formData, monthlyTarget: parseInt(e.target.value) || 0 })}
                       placeholder="1500"
                     />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-sm">Branch</Label>
+                    <Select
+                      value={formData.branch_id}
+                      onValueChange={(value: string) => setFormData({ ...formData, branch_id: value })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Unassigned" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="general">
+                          <span className="flex items-center gap-2"><Building2 className="w-3.5 h-3.5" /> Unassigned</span>
+                        </SelectItem>
+                        {branches.filter((b) => b.status !== 'Inactive').map((b) => (
+                          <SelectItem key={b.id} value={String(b.id)}>
+                            <span className="flex items-center gap-2"><Building2 className="w-3.5 h-3.5" /> {b.name}</span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">Float voucher sales by this agent are attributed to this branch.</p>
                   </div>
                 </div>
                 <DialogFooter>

@@ -18,6 +18,8 @@ import type {
   ApiResponse,
   TopupFloatRequest,
   PurchaseVoucherWithFloatRequest,
+  BranchReport,
+  BranchEarnings,
 } from '../types';
 
 // Nginx proxies /wallet/ → wallet-service:3002
@@ -51,6 +53,8 @@ type RawVoucherSale = {
   paymentMethod?: string;
   agentId?: string | number;
   agentCommission?: string | number;
+  branch_id?: string | number | null;
+  router_id?: string | null;
   createdAt: string;
 };
 
@@ -114,6 +118,8 @@ function normalizeVoucherSale(raw: RawVoucherSale): VoucherSale {
     paymentMethod: (raw.paymentMethod ?? 'Voucher') as VoucherSale['paymentMethod'],
     agentId: raw.agentId !== undefined && raw.agentId !== null ? String(raw.agentId) : undefined,
     agentCommission: raw.agentCommission !== undefined ? normalizeAmount(raw.agentCommission) : undefined,
+    branch_id: raw.branch_id !== undefined && raw.branch_id !== null ? raw.branch_id : null,
+    router_id: raw.router_id ?? null,
     createdAt: raw.createdAt,
   };
 }
@@ -182,6 +188,7 @@ function normalizeSalesReport(raw: unknown): SalesReport {
       totalRevenue,
       totalServiceFees: totalFees,
       byPaymentMethod: (summary.byPaymentMethod as Record<string, number> | undefined),
+      byBranch: (summary.byBranch as Record<string, BranchEarnings> | undefined),
     },
   };
 }
@@ -284,8 +291,19 @@ function buildQuery(params?: ReportParams & { page?: number; limit?: number }): 
   if (params.startDate) qs.set('startDate', params.startDate);
   if (params.endDate) qs.set('endDate', params.endDate);
   if (params.type) qs.set('type', params.type);
+  if (params.branchId !== undefined && params.branchId !== null && params.branchId !== '') qs.set('branchId', String(params.branchId));
   if (params.page) qs.set('page', String(params.page));
   if (params.limit) qs.set('limit', String(params.limit));
+  const str = qs.toString();
+  return str ? `?${str}` : '';
+}
+
+function buildBranchReportQuery(params?: { startDate?: string; endDate?: string; granularity?: string }): string {
+  if (!params) return '';
+  const qs = new URLSearchParams();
+  if (params.startDate) qs.set('startDate', params.startDate);
+  if (params.endDate) qs.set('endDate', params.endDate);
+  if (params.granularity) qs.set('granularity', params.granularity);
   const str = qs.toString();
   return str ? `?${str}` : '';
 }
@@ -324,10 +342,15 @@ export const reportsService = {
     api
       .get<ApiResponse<any[]>>(`/wallet/reports/top-users/${clientId}${buildQuery(params as any)}`)
       .then((response) => (response.data ?? (response as unknown as any[])) as TopUser[]),
+
+  getBranchReport: (clientId: string, params?: { startDate?: string; endDate?: string; granularity?: 'day' | 'week' | 'month' }) =>
+    api
+      .get<ApiResponse<BranchReport>>(`/wallet/reports/branches/${clientId}${buildBranchReportQuery(params)}`)
+      .then((response) => response.data ?? (response as unknown as BranchReport)),
 };
 
 export const salesService = {
-  getAll: (clientId: string, params?: { page?: number; limit?: number }) =>
+  getAll: (clientId: string, params?: { page?: number; limit?: number; branchId?: string | number }) =>
     api
       .get<ApiResponse<RawVoucherSale[]>>(`/wallet/vouchers/sales/${clientId}${buildQuery(params)}`)
       .then((response) => {
@@ -338,7 +361,7 @@ export const salesService = {
         };
       }),
 
-  getMobileMoney: (clientId: string, params?: { page?: number; limit?: number }) =>
+  getMobileMoney: (clientId: string, params?: { page?: number; limit?: number; branchId?: string | number }) =>
     api
       .get<ApiResponse<RawVoucherSale[]>>(`/wallet/vouchers/sales/${clientId}/mobile-money${buildQuery(params)}`)
       .then((response) => {
@@ -349,7 +372,7 @@ export const salesService = {
         };
       }),
 
-  getDirect: (clientId: string, params?: { page?: number; limit?: number }) =>
+  getDirect: (clientId: string, params?: { page?: number; limit?: number; branchId?: string | number }) =>
     api
       .get<ApiResponse<RawVoucherSale[]>>(`/wallet/vouchers/sales/${clientId}/voucher${buildQuery(params)}`)
       .then((response) => {

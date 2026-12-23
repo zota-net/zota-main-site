@@ -25,6 +25,15 @@ export const routersService = {
   getByClient: (clientId: string) =>
     api.get<Router[]>(`/mikrotik/routers/client/${clientId}`),
 
+  getByBranch: (branchId: string) =>
+    api.get<Router[]>(`/mikrotik/routers/branch/${branchId}`),
+
+  assignBranch: (routerId: string, branchId: string | number | null, clientId?: string) =>
+    api.patch<ApiResponse>(`/mikrotik/routers/${routerId}/branch`, {
+      branch_id: branchId,
+      ...(clientId ? { client_id: clientId } : {}),
+    }),
+
   getById: (id: string) =>
     api.get<Router>(`/mikrotik/routers/${id}`),
 

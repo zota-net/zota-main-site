@@ -65,6 +65,7 @@ export interface AddAgentRequest {
   password: string;
   client_id: string;
   phone?: string;
+  branch_id?: string | number | null;
 }
 
 export interface AgentUser {
@@ -73,6 +74,7 @@ export interface AgentUser {
   fullname: string;
   phone?: string;
   client_id: string;
+  branch_id?: string | number | null;
   createdAt: string;
 }
 
@@ -170,6 +172,7 @@ export interface Advert {
   media: string;
   mediaType: 'image' | 'video';
   client_id: string;
+  branch_id?: string | number | null; // null = general (all branches)
   duration: number; // seconds
   endsIn: string;
   createdAt: string;
@@ -181,6 +184,7 @@ export interface CreateAdvertRequest {
   media?: string;
   mediaType?: 'image' | 'video';
   client_id: string;
+  branch_id?: string | number | null; // omit/null = general
   duration: number;
 }
 
@@ -318,6 +322,8 @@ export interface VoucherSale {
   paymentMethod: 'MobileMoney' | 'Voucher' | 'Cash' | 'Internal' | 'AgentFloat';
   agentId?: string;
   agentCommission?: number;
+  branch_id?: string | number | null;
+  router_id?: string | null;
   createdAt: string;
 }
 
@@ -374,6 +380,7 @@ export interface ReportParams {
   startDate?: string;
   endDate?: string;
   type?: string;
+  branchId?: string | number; // filter sales report by branch ('unassigned' supported)
 }
 
 export interface TransactionReport {
@@ -393,6 +400,7 @@ export interface SalesReport {
     totalRevenue?: number;
     totalServiceFees?: number;
     byPaymentMethod?: Record<string, number>;
+    byBranch?: Record<string, BranchEarnings>;
   };
 }
 
@@ -409,6 +417,7 @@ export interface Router {
   apiPort: number;
   apiUser: string;
   client_id: string;
+  branch_id?: string | number | null;
   isConnected: boolean;
   createdAt: string;
   updatedAt: string;
@@ -421,6 +430,7 @@ export interface CreateRouterRequest {
   apiUser: string;
   apiPassword: string;
   client_id: string;
+  branch_id?: string | number | null;
 }
 
 export interface HotspotUser {
@@ -577,4 +587,57 @@ export interface SmsTopup {
   provider:   string;
   status:     string;
   createdAt:  string;
+}
+
+// ─── Branch Types ────────────────────────────────────────────────────────────
+
+export interface Branch {
+  id: string;
+  client_id: string;
+  name: string;
+  location?: string | null;
+  contact?: string | null;
+  status: 'Active' | 'Inactive';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateBranchRequest {
+  name: string;
+  location?: string;
+  contact?: string;
+}
+
+export interface UpdateBranchRequest {
+  name?: string;
+  location?: string;
+  contact?: string;
+  status?: 'Active' | 'Inactive';
+}
+
+export interface BranchEarnings {
+  sales: number;
+  revenue: number;
+  mobileMoney: number;
+  voucher: number;
+  agentFloat: number;
+  cash?: number;
+  internal?: number;
+}
+
+export interface BranchEarningsRow extends BranchEarnings {
+  branchId: string | null; // null = unassigned (radius / legacy)
+}
+
+export interface BranchTimeseriesPoint {
+  bucket: string;
+  branchId: string | null;
+  revenue: number;
+  sales: number;
+}
+
+export interface BranchReport {
+  branches: BranchEarningsRow[];
+  timeseries: BranchTimeseriesPoint[];
+  granularity: 'day' | 'week' | 'month';
 }

@@ -25,6 +25,7 @@ import {
   Package,
   Activity,
   Megaphone,
+  Building2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -64,6 +65,7 @@ const navGroups: NavGroup[] = [
     items: [
       { title: 'Vouchers', href: '/dashboard/vouchers', icon: Ticket },
       { title: 'Packages', href: '/dashboard/packages', icon: Package },
+      { title: 'Branches', href: '/dashboard/branches', icon: Building2 },
       { title: 'Adverts', href: '/dashboard/adverts', icon: Megaphone },
       { title: 'Agents', href: '/dashboard/agents', icon: UserCheck },
       { title: 'Devices', href: '/dashboard/devices', icon: Smartphone },

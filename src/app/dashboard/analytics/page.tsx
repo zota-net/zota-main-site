@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useUserStore } from '@/lib/store/user-store';
 import { reportsService, salesService } from '@/lib/api/services/wallet';
 import { clientsService } from '@/lib/api/services/base-operations';
-import type { ClientReport, SalesReport, VoucherSale, TopUser, Pagination } from '@/lib/api/types';
+import { branchService } from '@/lib/api/services/branches';
+import type { ClientReport, SalesReport, VoucherSale, TopUser, Pagination, Branch } from '@/lib/api/types';
 import { format, parseISO } from 'date-fns';
 import {
   BarChart3,
@@ -16,6 +17,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CreditCard,
+  Building2,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -113,6 +115,8 @@ function PaginationControl({ pagination, onPage }: { pagination: Pagination; onP
 export default function AnalyticsPage() {
   const { user } = useUserStore();
   const [timeRange, setTimeRange] = useState<'24h' | '7d' | '30d' | '90d'>('7d');
+  const [branchFilter, setBranchFilter] = useState<string>('all'); // 'all' | branchId | 'unassigned'
+  const [branches, setBranches] = useState<Branch[]>([]);
   const [salesReport, setSalesReport] = useState<SalesReport | null>(null);
   const [clientReport, setClientReport] = useState<ClientReport | null>(null);
   const [topUsers, setTopUsers] = useState<TopUser[]>([]);
@@ -130,8 +134,9 @@ export default function AnalyticsPage() {
   useEffect(() => {
     if (!clientId) return;
     setLoading(true);
+    const branchId = branchFilter === 'all' ? undefined : branchFilter;
     Promise.all([
-      reportsService.getSalesReport(clientId),
+      reportsService.getSalesReport(clientId, { branchId }),
       clientsService.getReport(clientId),
       reportsService.getTopUsers(clientId, { limit: 10 }),
     ])
@@ -142,6 +147,11 @@ export default function AnalyticsPage() {
       })
       .catch(() => {})
       .finally(() => setLoading(false));
+  }, [clientId, branchFilter]);
+
+  useEffect(() => {
+    if (!clientId) return;
+    branchService.list(clientId, true).then(setBranches).catch(() => {});
   }, [clientId]);
 
   const fetchTab = useCallback(
@@ -149,7 +159,8 @@ export default function AnalyticsPage() {
       if (!clientId) return;
       setTabLoading(true);
       try {
-        const params = { page, limit: 20 };
+        const branchId = branchFilter === 'all' ? undefined : branchFilter;
+        const params = { page, limit: 20, branchId };
         if (tab === 'all') {
           const result = await salesService.getAll(clientId, params);
           setAllSales(result);
@@ -164,7 +175,7 @@ export default function AnalyticsPage() {
         setTabLoading(false);
       }
     },
-    [clientId]
+    [clientId, branchFilter]
   );
 
   useEffect(() => {
@@ -280,6 +291,21 @@ export default function AnalyticsPage() {
             <p className="text-muted-foreground">Sales performance and top customer rankings</p>
           </div>
           <div className="flex items-center gap-2">
+            {branches.length > 1 && (
+              <Select value={branchFilter} onValueChange={setBranchFilter}>
+                <SelectTrigger className="w-44">
+                  <Building2 className="h-4 w-4 mr-2" />
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All branches</SelectItem>
+                  {branches.filter((b) => b.status !== 'Inactive').map((b) => (
+                    <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>
+                  ))}
+                  <SelectItem value="unassigned">Unassigned</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
             <Select value={timeRange} onValueChange={(v) => setTimeRange(v as typeof timeRange)}>
               <SelectTrigger className="w-36">
                 <Calendar className="h-4 w-4 mr-2" />

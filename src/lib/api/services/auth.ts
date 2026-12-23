@@ -55,6 +55,9 @@ export const authService = {
       .get<ApiResponseWithData<AgentUser[]>>(`/auth/agents/client/${clientId}`)
       .then((response) => response.data ?? []),
 
+  updateAgentBranch: (agentId: string, branchId: string | number | null, clientId: string) =>
+    api.put<ApiResponse>(`/auth/agents/${agentId}/branch`, { branch_id: branchId, client_id: clientId }),
+
   updateProfile: (data: UpdateProfileRequest) =>
     api.put<ApiResponse>('/auth/update-profile', data),
 };
