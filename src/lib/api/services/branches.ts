@@ -15,7 +15,11 @@ export const branchService = {
       .get<ApiResponse<Branch[]>>(
         `/bop/clients/${clientId}/branches${includeAll ? '?includeAll=true' : ''}`
       )
-      .then((response) => response.data ?? []),
+      .then((response) => {
+        const raw = response as unknown as { data?: Branch[] } | Branch[];
+        if (Array.isArray(raw)) return raw;
+        return Array.isArray(raw?.data) ? raw.data : [];
+      }),
 
   create: (clientId: string, data: CreateBranchRequest) =>
     api.post<ApiResponse<Branch>>(`/bop/clients/${clientId}/branches`, data),

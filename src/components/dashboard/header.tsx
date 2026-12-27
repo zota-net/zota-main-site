@@ -40,6 +40,7 @@ import { cn } from '@/lib/utils';
 import { useUserStore } from '@/lib/store/user-store';
 import { useNetworkStore, Alert } from '@/lib/store/network-store';
 import { useAppStore } from '@/lib/store/app-store';
+import { BranchSwitcher } from './branch-switcher';
 
 interface HeaderProps {
   className?: string;
@@ -130,6 +131,11 @@ export function AppHeader({ className }: HeaderProps) {
           {/* Global Search Trigger */}
           <div className="hidden sm:block flex-1 max-w-md">
             <SearchTrigger />
+          </div>
+
+          {/* Global Branch Switcher */}
+          <div className="hidden lg:block">
+            <BranchSwitcher />
           </div>
         </div>
 

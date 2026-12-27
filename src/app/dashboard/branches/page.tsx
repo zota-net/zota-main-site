@@ -76,10 +76,10 @@ export default function BranchesPage() {
         routersService.getByClient(clientId).catch(() => [] as Router[]),
         reportsService.getBranchReport(clientId).catch(() => null),
       ]);
-      setBranches(branchList || []);
-      setRouters(routerList || []);
+      setBranches(Array.isArray(branchList) ? branchList : []);
+      setRouters(Array.isArray(routerList) ? routerList : []);
       const map: Record<string, BranchEarningsRow> = {};
-      (report?.branches || []).forEach((row) => {
+      (Array.isArray(report?.branches) ? report.branches : []).forEach((row) => {
         map[row.branchId == null ? UNASSIGNED : String(row.branchId)] = row;
       });
       setEarnings(map);

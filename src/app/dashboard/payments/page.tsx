@@ -83,6 +83,7 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { walletsService, purchasesService, reportsService, withdrawalsService } from '@/lib/api/services/wallet';
 import { useUserStore } from '@/lib/store/user-store';
+import { useBranchStore } from '@/lib/store/branch-store';
 import { ApiError } from '@/lib/api/client';
 import { normalizePhoneUG, detectProviderUG, isValidPhoneUG } from '@/lib/phone';
 import type { Transaction as ApiTransaction, VoucherSale, SalesReport, Wallet } from '@/lib/api/types';
@@ -212,15 +213,17 @@ export default function PaymentsPage() {
   const user = useUserStore((s) => s.user);
   const [salesReport, setSalesReport] = useState<SalesReport | null>(null);
   const [wallet, setWallet] = useState<Wallet | null>(null);
+  const branchFilter = useBranchStore((s) => s.selectedBranch);
 
   const fetchPayments = useCallback(async () => {
     if (!user?.client_id) return;
     try {
       setIsLoadingPayments(true);
 
+      const branchId = branchFilter === 'all' ? undefined : branchFilter;
       const [sales, report] = await Promise.all([
-        purchasesService.getVoucherSales(user.client_id),
-        reportsService.getSalesReport(user.client_id),
+        purchasesService.getVoucherSales(user.client_id, { branchId, limit: 100 }),
+        reportsService.getSalesReport(user.client_id, { branchId }),
       ]);
 
       const mappedSales = sales
@@ -252,7 +255,7 @@ export default function PaymentsPage() {
     } finally {
       setIsLoadingPayments(false);
     }
-  }, [user?.client_id, user?.id]);
+  }, [user?.client_id, user?.id, branchFilter]);
 
   useEffect(() => {
     fetchPayments();

@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useUserStore } from '@/lib/store/user-store';
 import { reportsService, salesService } from '@/lib/api/services/wallet';
 import { clientsService } from '@/lib/api/services/base-operations';
-import { branchService } from '@/lib/api/services/branches';
-import type { ClientReport, SalesReport, VoucherSale, TopUser, Pagination, Branch } from '@/lib/api/types';
+import { useBranchStore } from '@/lib/store/branch-store';
+import type { ClientReport, SalesReport, VoucherSale, TopUser, Pagination } from '@/lib/api/types';
 import { format, parseISO } from 'date-fns';
 import {
   BarChart3,
@@ -115,8 +115,10 @@ function PaginationControl({ pagination, onPage }: { pagination: Pagination; onP
 export default function AnalyticsPage() {
   const { user } = useUserStore();
   const [timeRange, setTimeRange] = useState<'24h' | '7d' | '30d' | '90d'>('7d');
-  const [branchFilter, setBranchFilter] = useState<string>('all'); // 'all' | branchId | 'unassigned'
-  const [branches, setBranches] = useState<Branch[]>([]);
+  const branchFilter = useBranchStore((s) => s.selectedBranch);
+  const setBranchFilter = useBranchStore((s) => s.setBranch);
+  const branches = useBranchStore((s) => s.branches);
+  const loadBranches = useBranchStore((s) => s.loadBranches);
   const [salesReport, setSalesReport] = useState<SalesReport | null>(null);
   const [clientReport, setClientReport] = useState<ClientReport | null>(null);
   const [topUsers, setTopUsers] = useState<TopUser[]>([]);
@@ -138,7 +140,7 @@ export default function AnalyticsPage() {
     Promise.all([
       reportsService.getSalesReport(clientId, { branchId }),
       clientsService.getReport(clientId),
-      reportsService.getTopUsers(clientId, { limit: 10 }),
+      reportsService.getTopUsers(clientId, { limit: 10, branchId }),
     ])
       .then(([salesData, reportData, users]) => {
         setSalesReport(salesData);
@@ -151,8 +153,8 @@ export default function AnalyticsPage() {
 
   useEffect(() => {
     if (!clientId) return;
-    branchService.list(clientId, true).then(setBranches).catch(() => {});
-  }, [clientId]);
+    loadBranches(clientId);
+  }, [clientId, loadBranches]);
 
   const fetchTab = useCallback(
     async (tab: SalesTabValue, page: number) => {

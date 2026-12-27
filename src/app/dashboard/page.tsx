@@ -26,7 +26,7 @@ import { useNetworkStore } from '@/lib/store/network-store';
 import { useUserStore } from '@/lib/store/user-store';
 import { clientsService } from '@/lib/api/services/base-operations';
 import { walletsService, reportsService } from '@/lib/api/services/wallet';
-import { branchService } from '@/lib/api/services/branches';
+import { useBranchStore } from '@/lib/store/branch-store';
 import {
   Select,
   SelectContent,
@@ -34,7 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import type { ClientReport, SalesReport, Branch } from '@/lib/api/types';
+import type { ClientReport, SalesReport } from '@/lib/api/types';
 import { format, parseISO } from 'date-fns';
 import {
   ChartConfig,
@@ -58,8 +58,10 @@ export default function DashboardOverviewPage() {
   const [report, setReport] = useState<ClientReport | null>(null);
   const [walletBalance, setWalletBalance] = useState<number>(0);
   const [salesReport, setSalesReport] = useState<SalesReport | null>(null);
-  const [branches, setBranches] = useState<Branch[]>([]);
-  const [branchFilter, setBranchFilter] = useState<string>('all'); // 'all' | branchId | 'unassigned'
+  const branches = useBranchStore((s) => s.branches);
+  const branchFilter = useBranchStore((s) => s.selectedBranch);
+  const setBranchFilter = useBranchStore((s) => s.setBranch);
+  const loadBranches = useBranchStore((s) => s.loadBranches);
 
   useEffect(() => {
     const clientId = user?.client_id;
@@ -120,8 +122,8 @@ export default function DashboardOverviewPage() {
   useEffect(() => {
     const clientId = user?.client_id;
     if (!clientId) return;
-    branchService.list(clientId, true).then(setBranches).catch(() => {});
-  }, [user?.client_id]);
+    loadBranches(clientId);
+  }, [user?.client_id, loadBranches]);
 
   const recentVoucherSales = useMemo(() => {
     if (!salesReport?.sales) {

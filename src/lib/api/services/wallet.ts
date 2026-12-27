@@ -246,9 +246,9 @@ export const purchasesService = {
       )
       .then((response) => response.data),
 
-  getVoucherSales: (clientId: string) =>
+  getVoucherSales: (clientId: string, params?: { branchId?: string | number; type?: string; page?: number; limit?: number }) =>
     api
-      .get<ApiResponse<RawVoucherSale[]>>(`/wallet/vouchers/sales/${clientId}`)
+      .get<ApiResponse<RawVoucherSale[]>>(`/wallet/vouchers/sales/${clientId}${buildQuery(params as any)}`)
       .then((response) => {
         const payload = Array.isArray(response.data) ? response.data : (response as unknown as RawVoucherSale[]);
         return Array.isArray(payload) ? payload.map(normalizeVoucherSale) : [];
@@ -338,7 +338,7 @@ export const reportsService = {
       .get<ApiResponse<WalletStatement>>(`/wallet/reports/statement/${walletId}${buildQuery(params)}`)
       .then((response) => response.data ?? (response as unknown as WalletStatement)),
 
-  getTopUsers: (clientId: string, params?: { startDate?: string; endDate?: string; limit?: number }) =>
+  getTopUsers: (clientId: string, params?: { startDate?: string; endDate?: string; limit?: number; branchId?: string | number }) =>
     api
       .get<ApiResponse<any[]>>(`/wallet/reports/top-users/${clientId}${buildQuery(params as any)}`)
       .then((response) => (response.data ?? (response as unknown as any[])) as TopUser[]),

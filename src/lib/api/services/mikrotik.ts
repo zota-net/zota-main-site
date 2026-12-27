@@ -15,18 +15,29 @@ import type {
 
 // ─── Router CRUD ─────────────────────────────────────────────────────────────
 
+function unwrapArray<T>(response: unknown): T[] {
+  const raw = response as { data?: T[] } | T[] | null | undefined;
+  if (Array.isArray(raw)) return raw;
+  const inner = (raw as { data?: T[]; status?: number } | null)?.data;
+  return Array.isArray(inner) ? inner : [];
+}
+
 export const routersService = {
   create: (data: CreateRouterRequest) =>
     api.post<ApiResponse<Router>>('/mikrotik/routers', data),
 
   getAll: () =>
-    api.get<Router[]>('/mikrotik/routers'),
+    api.get<ApiResponse<Router[]> | Router[]>('/mikrotik/routers').then((r) => unwrapArray<Router>(r)),
 
   getByClient: (clientId: string) =>
-    api.get<Router[]>(`/mikrotik/routers/client/${clientId}`),
+    api
+      .get<ApiResponse<Router[]> | Router[]>(`/mikrotik/routers/client/${clientId}`)
+      .then((r) => unwrapArray<Router>(r)),
 
   getByBranch: (branchId: string) =>
-    api.get<Router[]>(`/mikrotik/routers/branch/${branchId}`),
+    api
+      .get<ApiResponse<Router[]> | Router[]>(`/mikrotik/routers/branch/${branchId}`)
+      .then((r) => unwrapArray<Router>(r)),
 
   assignBranch: (routerId: string, branchId: string | number | null, clientId?: string) =>
     api.patch<ApiResponse>(`/mikrotik/routers/${routerId}/branch`, {
